@@ -463,7 +463,7 @@ fun SettingsScreen(
                     modifier = Modifier.width(110.dp)
                 )
                 Text(
-                    text = "github.com/itsnomy",
+                    text = "https://github.com/itsnomy/clipboard-manager/",
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.primary
