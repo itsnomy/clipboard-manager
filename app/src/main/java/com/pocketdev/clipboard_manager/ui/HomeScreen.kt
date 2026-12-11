@@ -138,6 +138,8 @@ fun HomeScaffoldScreen(
     onDeleteSelected: () -> Unit,
     onRestoreSelected: () -> Unit,
     onOpenSplitDialog: (ClipItem) -> Unit,
+    onExportPdfSelected: () -> Unit,
+    onExportPdfItem: (ClipItem) -> Unit,
     // Settings callbacks
     onLanguageChange: (AppLanguage) -> Unit,
     onThemeChange: (AppTheme) -> Unit,
@@ -324,6 +326,12 @@ fun HomeScaffoldScreen(
                                     )
                                     Spacer(Modifier.width(4.dp))
                                     Text(strings.mergeSelected)
+                                }
+                                IconButton(onClick = onExportPdfSelected) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_pdf),
+                                        contentDescription = strings.pdfExport
+                                    )
                                 }
                             }
                             IconButton(onClick = onDeleteSelected) {
@@ -561,6 +569,7 @@ fun HomeScaffoldScreen(
                                     onToggleHide = { onToggleHide(item) },
                                     onTogglePin = { onTogglePin(item) },
                                     onSplit = { onOpenSplitDialog(item) },
+                                    onExportPdf = { onExportPdfItem(item) },
                                     onDelete = { onDeleteItem(item) },
                                     onRestore = { onRestoreItem(item) },
                                     onDeleteForever = { onDeleteForever(item) },
@@ -637,6 +646,7 @@ private fun ClipItemCard(
     onToggleHide: () -> Unit,
     onTogglePin: () -> Unit,
     onSplit: () -> Unit,
+    onExportPdf: () -> Unit,
     onDelete: () -> Unit,
     onRestore: () -> Unit,
     onDeleteForever: () -> Unit,
@@ -810,6 +820,16 @@ private fun ClipItemCard(
                                 onClick = {
                                     menuExpanded = false
                                     onSplit()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(strings.pdfExport) },
+                                leadingIcon = {
+                                    Icon(painterResource(R.drawable.ic_pdf), contentDescription = null)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onExportPdf()
                                 }
                             )
                             DropdownMenuItem(

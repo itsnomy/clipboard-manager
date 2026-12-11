@@ -45,15 +45,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.pocketdev.clipboard_manager.R
 import com.pocketdev.clipboard_manager.model.ClipItem
 import com.pocketdev.clipboard_manager.model.NoteImage
 import com.pocketdev.clipboard_manager.ui.i18n.LocalAppStrings
 import com.pocketdev.clipboard_manager.util.ImageHelper
+import com.pocketdev.clipboard_manager.util.PdfExportHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -529,6 +532,114 @@ fun RestoreModeDialog(
             TextButton(onClick = onDismiss) { Text(strings.cancel) }
         }
     )
+}
+
+/**
+ * Lets the user choose what to embed in the exported PDF, then either save it
+ * through the system file picker or share it directly.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PdfExportOptionsDialog(
+    itemCount: Int,
+    onDismiss: () -> Unit,
+    onSave: (PdfExportHelper.PdfOptions) -> Unit,
+    onShare: (PdfExportHelper.PdfOptions) -> Unit
+) {
+    val strings = LocalAppStrings.current
+    var includeContent by remember { mutableStateOf(true) }
+    var includeImages by remember { mutableStateOf(true) }
+    var includeLinks by remember { mutableStateOf(true) }
+    var includeTimestamps by remember { mutableStateOf(true) }
+
+    val options = PdfExportHelper.PdfOptions(
+        includeContent = includeContent,
+        includeImages = includeImages,
+        includeImageCaptions = includeImages,
+        includeLinks = includeLinks,
+        includeTimestamps = includeTimestamps
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(strings.pdfExportTitle) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 400.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_pdf),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = String.format(strings.pdfExportSummary, itemCount),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                PdfToggleRow(strings.pdfIncludeContent, includeContent) { includeContent = it }
+                PdfToggleRow(strings.pdfIncludeImages, includeImages) { includeImages = it }
+                PdfToggleRow(strings.pdfIncludeLinks, includeLinks) { includeLinks = it }
+                PdfToggleRow(strings.pdfIncludeTimestamps, includeTimestamps) { includeTimestamps = it }
+
+                Spacer(Modifier.height(6.dp))
+
+                OutlinedButton(
+                    onClick = { onShare(options) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_pdf),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(strings.pdfShare)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(options) }) {
+                Text(strings.pdfSave)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(strings.cancel) }
+        }
+    )
+}
+
+@Composable
+private fun PdfToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 @Composable

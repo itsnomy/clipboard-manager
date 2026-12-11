@@ -4,7 +4,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -32,9 +34,11 @@ import com.pocketdev.clipboard_manager.ui.HomeScaffoldScreen
 import com.pocketdev.clipboard_manager.ui.LanguageOnboardingScreen
 import com.pocketdev.clipboard_manager.ui.ManagePinDialog
 import com.pocketdev.clipboard_manager.ui.MergeClipsDialog
+import com.pocketdev.clipboard_manager.ui.PdfExportOptionsDialog
 import com.pocketdev.clipboard_manager.ui.PinEntryDialog
 import com.pocketdev.clipboard_manager.ui.RestoreModeDialog
 import com.pocketdev.clipboard_manager.ui.SplitClipDialog
+import com.pocketdev.clipboard_manager.ui.i18n.AppStrings
 import com.pocketdev.clipboard_manager.ui.i18n.LocalAppStrings
 import com.pocketdev.clipboard_manager.ui.i18n.stringsFor
 import com.pocketdev.clipboard_manager.ui.theme.ClipboardManagerTheme
@@ -42,9 +46,13 @@ import com.pocketdev.clipboard_manager.util.BackupHelper
 import com.pocketdev.clipboard_manager.util.ClipboardHelper
 import com.pocketdev.clipboard_manager.util.FontHelper
 import com.pocketdev.clipboard_manager.util.ImageHelper
+import com.pocketdev.clipboard_manager.util.PdfExportHelper
 import com.pocketdev.clipboard_manager.util.SecurityHelper
 import com.pocketdev.clipboard_manager.util.UrlDetector
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 
 private sealed class PinPromptState {
@@ -56,6 +64,16 @@ private data class EditorTarget(
     val item: ClipItem?,
     val defaultType: ItemType
 )
+
+/** Localized labels used inside generated PDF documents. */
+private fun pdfLabels(strings: AppStrings): PdfExportHelper.PdfLabels =
+    PdfExportHelper.PdfLabels(
+        documentTitle = strings.appName,
+        clipLabel = strings.typeClip,
+        noteLabel = strings.typeNote,
+        savedAtLabel = strings.savedAt,
+        linksLabel = strings.detectedLinksTitle
+    )
 
 class MainActivity : ComponentActivity() {
 
@@ -108,6 +126,11 @@ class MainActivity : ComponentActivity() {
             var showEmptyBinDialog by remember { mutableStateOf(false) }
             var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
 
+            // PDF export state
+            var pdfTargets by remember { mutableStateOf<List<ClipItem>?>(null) }
+            var pendingPdfItems by remember { mutableStateOf<List<ClipItem>?>(null) }
+            var pendingPdfOptions by remember { mutableStateOf<PdfExportHelper.PdfOptions?>(null) }
+
             val snackbarHostState = remember { SnackbarHostState() }
             val scope = rememberCoroutineScope()
 
@@ -143,6 +166,35 @@ class MainActivity : ComponentActivity() {
                         action()
                     }
                 }
+            }
+
+            // System file picker used when saving an exported PDF
+            val pdfSaveLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.CreateDocument(PdfExportHelper.MIME_TYPE)
+            ) { uri ->
+                val items = pendingPdfItems
+                val options = pendingPdfOptions
+                pendingPdfItems = null
+                pendingPdfOptions = null
+                if (uri == null || items == null || options == null) return@rememberLauncherForActivityResult
+                val ok = PdfExportHelper.exportToUri(
+                    context = this,
+                    uri = uri,
+                    items = items,
+                    options = options,
+                    labels = pdfLabels(strings),
+                    language = settings.language
+                )
+                showMsg(
+                    if (ok) String.format(strings.pdfSuccess, items.size) else strings.pdfFailed
+                )
+            }
+
+            fun startPdfSave(items: List<ClipItem>, options: PdfExportHelper.PdfOptions) {
+                pendingPdfItems = items
+                pendingPdfOptions = options
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                pdfSaveLauncher.launch("clipboard_export_$stamp.pdf")
             }
 
             CompositionLocalProvider(
@@ -406,6 +458,32 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    pdfTargets?.let { targets ->
+                        PdfExportOptionsDialog(
+                            itemCount = targets.size,
+                            onDismiss = { pdfTargets = null },
+                            onSave = { options ->
+                                pdfTargets = null
+                                startPdfSave(targets, options)
+                            },
+                            onShare = { options ->
+                                pdfTargets = null
+                                val file = PdfExportHelper.createShareFile(
+                                    context = this,
+                                    items = targets,
+                                    options = options,
+                                    labels = pdfLabels(strings),
+                                    language = settings.language
+                                )
+                                if (file != null) {
+                                    ClipboardHelper.shareFile(this, file, PdfExportHelper.MIME_TYPE)
+                                } else {
+                                    showMsg(strings.pdfFailed)
+                                }
+                            }
+                        )
+                    }
+
                     // Screen Routing
                     if (!settings.hasSelectedLanguage) {
                         LanguageOnboardingScreen(
@@ -606,6 +684,24 @@ class MainActivity : ComponentActivity() {
                             onOpenSplitDialog = { item ->
                                 runWithUnlock(item) {
                                     splitTarget = item
+                                }
+                            },
+                            onExportPdfSelected = {
+                                val selected = itemsState.filter {
+                                    selectedIds.contains(it.id) && !it.isDeleted
+                                }
+                                val hasLocked = selected.any {
+                                    it.isLocked && !unlockedIds.contains(it.id)
+                                }
+                                when {
+                                    selected.isEmpty() -> showMsg(strings.pdfNothingToExport)
+                                    hasLocked -> showMsg(strings.pdfLockedNeedUnlock)
+                                    else -> pdfTargets = selected
+                                }
+                            },
+                            onExportPdfItem = { item ->
+                                runWithUnlock(item) {
+                                    if (!item.isDeleted) pdfTargets = listOf(item)
                                 }
                             },
                             onLanguageChange = { lang ->

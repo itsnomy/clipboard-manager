@@ -29,6 +29,13 @@ Save system clipboard clips, write rich notes with images, lock sensitive items 
 - **Split** any clip/note by lines, paragraphs, sentences, or a custom delimiter, with a per-part selection preview
 - **Multi-select** with both batch merge and batch delete
 
+### 📄 PDF Export
+- Turn **one or more selected clips/notes into a single PDF document**
+- Select any number of items in multi-select mode and tap the PDF action, or export a single item from its card menu
+- Choose what to include: **full text, attached images (with captions), detected links, date & time**
+- Clean A4 layout with automatic word wrap, page numbering, and RTL-aware text
+- **Save** the PDF anywhere via the system file picker, or **share** it straight to another app
+
 ### 🗑️ Recycle Bin
 - Deleted clips/notes go to the **Recycle Bin** instead of disappearing
 - **Restore** items or **delete forever**, plus empty the whole bin
@@ -56,6 +63,7 @@ Save system clipboard clips, write rich notes with images, lock sensitive items 
 
 - **Kotlin** + **Jetpack Compose** (Material 3)
 - **SQLite** local storage (no external dependencies)
+- **PDF** generation with the platform `android.graphics.pdf.PdfDocument` renderer
 - Adaptive launcher icon, R8-minified release build (~2 MB APK)
 
 ## Building
